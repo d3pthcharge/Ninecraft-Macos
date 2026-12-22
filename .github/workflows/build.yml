@@ -1,0 +1,67 @@
+name: Build macOS app (Apple Silicon)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  app:
+    runs-on: macos-15          # arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache dependencies
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: deps-arm64-unicorn2.1.4-sdl2.32.10-v1
+
+      - name: Build static Unicorn and SDL2
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 2.1.4 https://github.com/unicorn-engine/unicorn.git src-unicorn
+          cmake -S src-unicorn -B build-unicorn -DCMAKE_BUILD_TYPE=Release -DUNICORN_ARCH=x86 \
+            -DUNICORN_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX="$PWD/deps"
+          cmake --build build-unicorn -j3
+          cmake --install build-unicorn
+          git clone --depth 1 --branch release-2.32.10 https://github.com/libsdl-org/SDL.git src-sdl
+          cmake -S src-sdl -B build-sdl -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON \
+            -DSDL_TEST=OFF -DCMAKE_INSTALL_PREFIX="$PWD/deps"
+          cmake --build build-sdl -j3
+          cmake --install build-sdl
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/deps" -DUNICORN_ROOT="$PWD/deps"
+          cmake --build build -j3
+
+      - name: Self-test on Apple Silicon
+        run: ./build/ninecraft_emu --selftest
+
+      - name: Package the app
+        run: |
+          set -euo pipefail
+          app=Ninecraft.app
+          mkdir -p "$app/Contents/MacOS"
+          cp macos/Info.plist "$app/Contents/Info.plist"
+          cp build/ninecraft_emu "$app/Contents/MacOS/Ninecraft"
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          file "$app/Contents/MacOS/Ninecraft"
+          otool -L "$app/Contents/MacOS/Ninecraft"
+          ditto -c -k --keepParent "$app" Ninecraft-macos-arm64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ninecraft-macos-arm64
+          path: Ninecraft-macos-arm64.zip
+          if-no-files-found: error
