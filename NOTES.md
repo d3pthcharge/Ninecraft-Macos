@@ -101,3 +101,9 @@ dependencies inside Contents/Frameworks (so no Homebrew needed). Work resumes 20
 - Update 2026-12-21 22:58: push works (repo access fixed). First workflow run 50966808008 SUCCEEDED: --selftest passes on
   the macos-15 arm64 runner; Ninecraft.app links only system libraries. NOT yet run on the user's Mac.
   The session's network cannot download the artifact; the user downloads it from the Actions tab.
+
+## 2026-12-21 23:22: first test on the user's Mac
+- User report: the title screen opens; it "gets stuck on generating world". Unknown whether the bar moves at all.
+  Log (~/Library/Logs/Ninecraft.log) requested, not yet received.
+- World generation has never been seen to finish on Linux either. Cause not yet known (slowness or a hang).
+- Added NC_STATS=1 in game.c: every 10 s prints main vs guest-thread time (and writes NC_SHOT). Use it to diagnose next.

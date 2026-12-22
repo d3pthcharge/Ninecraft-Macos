@@ -154,8 +154,17 @@ int game_run(GLib *lib, const char *game_dir, const char *data_dir) {
                 emu_call(mouse, 6, 1, frame == f, x, y, 0, 0);
             c = strchr(c, ','); if (c) c++;
         }
+        Uint32 u0 = SDL_GetTicks();
         emu_call(update, 1, app);
+        Uint32 u1 = SDL_GetTicks();
         threads_run();
+        static Uint32 main_ms, thread_ms, last; static int last_frame;
+        main_ms += u1 - u0; thread_ms += SDL_GetTicks() - u1;
+        if (getenv("NC_STATS") && SDL_GetTicks() - last > 10000) {
+            fprintf(stderr, "[stats] frame %d (+%d) main %u ms, threads %u ms\n", frame, frame - last_frame, main_ms, thread_ms);
+            if (shot) gfx_screenshot(shot);
+            last = SDL_GetTicks(); last_frame = frame; main_ms = thread_ms = 0;
+        }
         if (emu_fault) { fprintf(stderr, "[game] fault in frame %d\n", frame); return 1; }
         if (max_frames && frame >= max_frames) {
             if (shot) gfx_screenshot(shot);
