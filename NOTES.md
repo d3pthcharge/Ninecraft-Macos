@@ -98,3 +98,6 @@ dependencies inside Contents/Frameworks (so no Homebrew needed). Work resumes 20
 - Added src/launcher.c (double-click start, asks for APK; tested on Linux with NC_APK), macos/Info.plist,
   .github/workflows/build.yml (static Unicorn 2.1.4 + SDL2 2.32.10, arm64, min macOS 11, self-test, ad-hoc signed .app).
 - Push from the session was refused (no write access yet). The workflow has never run.
+- Update 2026-12-21 22:58: push works (repo access fixed). First workflow run 50966808008 SUCCEEDED: --selftest passes on
+  the macos-15 arm64 runner; Ninecraft.app links only system libraries. NOT yet run on the user's Mac.
+  The session's network cannot download the artifact; the user downloads it from the Actions tab.
