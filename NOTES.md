@@ -107,3 +107,6 @@ dependencies inside Contents/Frameworks (so no Homebrew needed). Work resumes 20
   Log (~/Library/Logs/Ninecraft.log) requested, not yet received.
 - World generation has never been seen to finish on Linux either. Cause not yet known (slowness or a hang).
 - Added NC_STATS=1 in game.c: every 10 s prints main vs guest-thread time (and writes NC_SHOT). Use it to diagnose next.
+- User detail (23:24): on the Mac, world generation stuck "around the first r in terrain" (the "Building terrain" screen,
+  apparently the bar position under that letter, a bit over halfway). The Linux screenshot after 300 frames showed the
+  bar at a similar point (~57%), so check whether generation hangs there on both, not just runs slowly.
