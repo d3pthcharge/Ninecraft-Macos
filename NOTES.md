@@ -110,3 +110,12 @@ dependencies inside Contents/Frameworks (so no Homebrew needed). Work resumes 20
 - User detail (23:24): on the Mac, world generation stuck "around the first r in terrain" (the "Building terrain" screen,
   apparently the bar position under that letter, a bit over halfway). The Linux screenshot after 300 frames showed the
   bar at a similar point (~57%), so check whether generation hangs there on both, not just runs slowly.
+
+## 2026-12-22: speed
+- perf: the emulator spends most time in Unicorn's slow STORE path (flatview_translate, helper_le_stl_mmu,
+  find_memory_mapping). Mapping heap, stack and the library's data segment without UC_PROT_EXEC: 70 frames went from
+  9.0 s to 6.4 s on Linux (world-generation screen). Remaining store overhead may need a patched Unicorn (we build it
+  statically in CI) - not tried. Thread switching is NOT the cause.
+- Original Ninecraft (i686) now builds here: /home/claude/mcpi-revival/ninecraft/build-i686 (needs i386 packages
+  including libsamplerate0-dev:i386). Not yet run; use it as a speed reference.
+- Still unknown: whether generation ever finishes.

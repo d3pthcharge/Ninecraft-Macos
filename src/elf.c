@@ -80,6 +80,12 @@ GLib *elf_load(const char *path) {
         memcpy(g2h(l->base + ph[i].vaddr), buf + ph[i].offset, ph[i].filesz);   /* rest is zero from mmap */
     }
     l->span = maxv;
+    /* Data must not be executable: Unicorn takes its slow write path on executable pages. */
+    for (int i = 0; i < eh->phnum; i++) {
+        if (ph[i].type != PT_LOAD || (ph[i].flags & 1)) continue;               /* skip code */
+        uint32_t lo = (ph[i].vaddr + 0xfff) & ~0xfffu, hi = (ph[i].vaddr + ph[i].memsz + 0xfff) & ~0xfffu;
+        if (hi > lo) uc_mem_protect(g_uc, l->base + lo, hi - lo, UC_PROT_READ | UC_PROT_WRITE);
+    }
     free(buf);
     uint32_t *d = g2h(l->base + dyn_vaddr);
     uint32_t hash = 0, strtab = 0, symtab = 0, rel = 0, relsz = 0, jmprel = 0, pltrelsz = 0;

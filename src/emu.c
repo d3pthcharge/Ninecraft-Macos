@@ -25,7 +25,7 @@ static int nregions;
 #define SLOT_AREA   (SLOT_SIZE * SLOT_COUNT)       /* 64 KiB of code stubs */
 #define RET_ADDR    G_STUB_BASE                    /* slot 0: "return to host" */
 
-typedef struct { const char *name; StubFn fn; int ret; int warned; } Stub;
+typedef struct { const char *name; StubFn fn; int ret; int warned; unsigned calls; } Stub;
 static Stub stubs[SLOT_COUNT];
 static unsigned nstubs = 1;                        /* slot 0 reserved */
 static gaddr data_cursor = G_STUB_BASE + SLOT_AREA;
@@ -35,11 +35,11 @@ static gaddr heap_cursor = G_HEAP_BASE;
 static gaddr freelist[32];
 int emu_depth;                                     /* nested emulation depth */
 
-static int map_region(gaddr base, size_t size) {
+static int map_region(gaddr base, size_t size, int prot) {
     uint8_t *p = mmap(NULL, size, PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     if (p == MAP_FAILED) { perror("mmap"); return -1; }
-    uc_err e = uc_mem_map_ptr(g_uc, base, size, UC_PROT_ALL, p);
+    uc_err e = uc_mem_map_ptr(g_uc, base, size, prot, p);
     if (e != UC_ERR_OK) { fprintf(stderr, "uc_mem_map_ptr: %s\n", uc_strerror(e)); return -1; }
     regions[nregions++] = (Region){ base, size, p };
     return 0;
@@ -64,6 +64,7 @@ static void code_hook(uc_engine *uc, uint64_t addr, uint32_t size, void *ud) {
     unsigned idx = (unsigned)((addr - G_STUB_BASE) / SLOT_SIZE);
     if (idx == 0 || idx >= nstubs) return;
     Stub *s = &stubs[idx];
+    s->calls++;
     uint32_t esp, ret;
     uc_reg_read(uc, UC_X86_REG_ESP, &esp);
     uint32_t *sp = g2h(esp);
@@ -125,15 +126,16 @@ void emu_push_fpu(double v) {
 gaddr emu_register_stub(const char *name, StubFn fn, int ret) {
     if (nstubs >= SLOT_COUNT) { fprintf(stderr, "out of stub slots\n"); abort(); }
     unsigned i = nstubs++;
-    stubs[i] = (Stub){ name, fn, ret, 0 };
+    stubs[i] = (Stub){ name, fn, ret, 0, 0 };
     return G_STUB_BASE + i * SLOT_SIZE;
 }
 
 int emu_init(void) {
     uc_err e = uc_open(UC_ARCH_X86, UC_MODE_32, &g_uc);
     if (e != UC_ERR_OK) { fprintf(stderr, "uc_open: %s\n", uc_strerror(e)); return -1; }
-    if (map_region(G_STUB_BASE, G_STUB_SIZE) || map_region(G_IMAGE_BASE, G_IMAGE_SIZE) ||
-        map_region(G_HEAP_BASE, G_HEAP_SIZE) || map_region(G_STACK_TOP - G_STACK_SIZE, G_STACK_SIZE))
+    if (map_region(G_STUB_BASE, G_STUB_SIZE, UC_PROT_ALL) || map_region(G_IMAGE_BASE, G_IMAGE_SIZE, UC_PROT_ALL) ||
+        map_region(G_HEAP_BASE, G_HEAP_SIZE, UC_PROT_READ | UC_PROT_WRITE) ||
+        map_region(G_STACK_TOP - G_STACK_SIZE, G_STACK_SIZE, UC_PROT_READ | UC_PROT_WRITE))
         return -1;
     memset(g2h(G_STUB_BASE), 0x90, SLOT_AREA);       /* nop-filled slots, never really executed */
     uc_hook hh;
@@ -244,3 +246,14 @@ void gstr_init(gaddr obj, const char *s, size_t n) {
     o[5] = buf;
 }
 const char *gstr_get(gaddr obj) { return g2h(((uint32_t *)g2h(obj))[5]); }
+
+void emu_dump_calls(void) {                      /* NC_STATS: busiest imports since the last dump */
+    for (int k = 0; k < 8; k++) {
+        unsigned best = 0;
+        for (unsigned i = 1; i < nstubs; i++) if (stubs[i].calls > stubs[best].calls) best = i;
+        if (!best) break;
+        fprintf(stderr, "  %-28s %u\n", stubs[best].name, stubs[best].calls);
+        stubs[best].calls = 0;
+    }
+    for (unsigned i = 1; i < nstubs; i++) stubs[i].calls = 0;
+}

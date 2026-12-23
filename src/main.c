@@ -28,7 +28,7 @@ static gaddr make_string(const char *s) {
 /* Verify x87 float return plumbing: guest does push 0.5f; call sinf stub; fstp [esp]; pop eax; ret */
 static int selftest_float(void) {
     gaddr stub = imports_resolve("sinf", 0);
-    gaddr code = emu_malloc(64);
+    gaddr code = emu_stub_alloc_data(64);        /* the heap is not executable */
     uint8_t *c = g2h(code);
     int k = 0;
     c[k++] = 0x68; *(uint32_t *)(c + k) = 0x3F000000; k += 4;              /* push 0.5f */

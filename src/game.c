@@ -162,6 +162,8 @@ int game_run(GLib *lib, const char *game_dir, const char *data_dir) {
         main_ms += u1 - u0; thread_ms += SDL_GetTicks() - u1;
         if (getenv("NC_STATS") && SDL_GetTicks() - last > 10000) {
             fprintf(stderr, "[stats] frame %d (+%d) main %u ms, threads %u ms\n", frame, frame - last_frame, main_ms, thread_ms);
+            fprintf(stderr, "[stats] main lock wait %u ms\n", (unsigned)(thread_main_wait_us / 1000)); thread_main_wait_us = 0;
+            emu_dump_calls();
             if (shot) gfx_screenshot(shot);
             last = SDL_GetTicks(); last_frame = frame; main_ms = thread_ms = 0;
         }

@@ -17,6 +17,7 @@ static Thread th[MAXT];                  /* th[0] is the main thread */
 static int cur;                          /* running thread */
 static int base_depth;
 static uint64_t slice_start;
+uint64_t thread_main_wait_us;        /* NC_STATS: time the main thread spent waiting on locks */
 static struct { gaddr addr; int owner, count; } mtx[1024];
 
 static uint64_t now_us(void) { struct timeval t; gettimeofday(&t, NULL); return (uint64_t)t.tv_sec * 1000000u + t.tv_usec; }
@@ -82,7 +83,9 @@ static void block(int state) { th[cur].state = state; uc_emu_stop(g_uc); }
 static void lock_blocking(gaddr m) {
     if (try_lock(m)) return;
     if (cur) { th[cur].obj = m; block(T_MUTEX); return; }
+    uint64_t t0 = now_us();
     while (!try_lock(m) && !emu_fault) { threads_run(); usleep(100); }
+    thread_main_wait_us += now_us() - t0;
 }
 
 static uint64_t i_create(uint32_t *a) {   /* (pthread_t *, attr, fn, arg) */

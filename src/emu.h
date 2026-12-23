@@ -57,6 +57,8 @@ const char *gstr_get(gaddr obj);
 extern const Imp gfx_imps[], file_imps[], audio_imps[], thread_imps[];
 extern int emu_depth;
 void        threads_run(void);
+void        emu_dump_calls(void);
+extern uint64_t thread_main_wait_us;
 void        threads_tick(void);
 extern void *gfx_window;                 /* SDL_Window* */
 int         gfx_init(int w, int h);
