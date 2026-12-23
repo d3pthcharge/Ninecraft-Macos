@@ -119,3 +119,10 @@ dependencies inside Contents/Frameworks (so no Homebrew needed). Work resumes 20
 - Original Ninecraft (i686) now builds here: /home/claude/mcpi-revival/ninecraft/build-i686 (needs i386 packages
   including libsamplerate0-dev:i386). Not yet run; use it as a speed reference.
 - Still unknown: whether generation ever finishes.
+
+## 2026-12-22: WORLD GENERATION COMPLETES; 3D world renders (Linux)
+- About 3-4 minutes to generate (software GL, 2 cores). In game, roughly 60 fps reported while idle.
+- The apparent stall is one generation phase (around the middle of "Building terrain") where the guest thread makes no
+  import calls for ~45 s, so it cannot be preempted and the window freezes. It does recover.
+- Next: (1) preempt the guest thread by timer/instruction count so the window stays responsive; (2) keyboard input
+  (cannot move yet); (3) generation speed (Unicorn slow store path; patched Unicorn?); (4) sound.
